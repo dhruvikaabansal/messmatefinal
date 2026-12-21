@@ -1,5 +1,9 @@
 # MessMate 🍽️
 
+[![CI](https://github.com/dhruvikaabansal/messmatefinal/actions/workflows/ci.yml/badge.svg)](https://github.com/dhruvikaabansal/messmatefinal/actions/workflows/ci.yml)
+
+**Live demo → [messmatefinal.vercel.app](https://messmatefinal.vercel.app)** · 🏆 Winner, Hackorate 2025
+
 Find someone from your own college to share your next meal with — 1-on-1, or at an open group table.
 
 A match lasts exactly one meal slot. Nothing carries over: when the slot's cut-off passes, everything dissolves and everyone is back in the deck for the next meal.

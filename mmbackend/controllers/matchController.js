@@ -171,32 +171,67 @@ const likeUser = async (req, res) => {
 
     const claimable = { state: { $in: ["idle", "liked"] } };
 
-    const claimA = await UserSlotState.findOneAndUpdate(
-      { userId: fromUserId, slotId, ...claimable },
+    // Claim both people in a fixed order (lower id first). If the two of them
+    // like each other at the same moment, both requests reach this point with
+    // their own Match. Claiming in request order let each request take its own
+    // user, fail on the other, roll back, and leave the pair unmatched. With a
+    // fixed order both requests race for the same first claim, so exactly one
+    // wins and goes on to claim the second person.
+    const [firstId, secondId] =
+      String(fromUserId) < String(targetUserId)
+        ? [fromUserId, targetUserId]
+        : [targetUserId, fromUserId];
+
+    const claimFirst = await UserSlotState.findOneAndUpdate(
+      { userId: firstId, slotId, ...claimable },
       { $set: { state: "matched", matchId: newMatch._id, communityId: null } },
       { returnDocument: "after" }
     );
-    if (!claimA) {
+    if (!claimFirst) {
       await Match.findByIdAndDelete(newMatch._id);
-      const now = await UserSlotState.findOne({ userId: fromUserId, slotId });
-      if (now?.state === "matched") {
-        return res.status(200).json({ isMatch: true, matchId: now.matchId, message: "It's a match!" });
+      // Lost the race to the other side's request for this same pair: their
+      // match is the real one.
+      const pairMatch = await Match.findOne({
+        users: { $all: [fromUserId, targetUserId] },
+        slotId,
+        status: "active",
+      });
+      if (pairMatch) {
+        return res.status(200).json({
+          isMatch: true,
+          matchId: pairMatch._id,
+          message: "It's a match!",
+          partner: { _id: target._id, name: target.name },
+        });
       }
-      return res.status(409).json({ message: "Something changed on your side — refreshing." });
+      if (String(firstId) === String(fromUserId)) {
+        const now = await UserSlotState.findOne({ userId: fromUserId, slotId });
+        if (now?.state === "matched") {
+          return res.status(200).json({ isMatch: true, matchId: now.matchId, message: "It's a match!" });
+        }
+        return res.status(409).json({ message: "Something changed on your side — refreshing." });
+      }
+      return res.status(409).json({
+        message: `${target.name} just matched with someone else. Keep going!`,
+        taken: true,
+      });
     }
 
-    const claimB = await UserSlotState.findOneAndUpdate(
-      { userId: targetUserId, slotId, ...claimable },
+    const claimSecond = await UserSlotState.findOneAndUpdate(
+      { userId: secondId, slotId, ...claimable },
       { $set: { state: "matched", matchId: newMatch._id, communityId: null } },
       { returnDocument: "after" }
     );
-    if (!claimB) {
-      // Roll back: the other side got taken in the milliseconds between calls.
+    if (!claimSecond) {
+      // Roll back: the second person got taken in the milliseconds between calls.
       await Match.findByIdAndDelete(newMatch._id);
       await UserSlotState.updateOne(
-        { userId: fromUserId, slotId, matchId: newMatch._id },
+        { userId: firstId, slotId, matchId: newMatch._id },
         { $set: { state: "liked", matchId: null } }
       );
+      if (String(secondId) === String(fromUserId)) {
+        return res.status(409).json({ message: "Something changed on your side — refreshing." });
+      }
       return res.status(409).json({
         message: `${target.name} just matched with someone else. Keep going!`,
         taken: true,
