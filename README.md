@@ -47,6 +47,8 @@ npm test                  # full API journey against an in-memory MongoDB.
                           # that don't serialise single-document writes.
 ```
 
+CI runs both suites (64 unit + 91 integration tests) against MongoDB 7 on every push and pull request, and builds the frontend.
+
 **Looking at the UI without a database**
 
 ```bash
