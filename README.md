@@ -47,7 +47,7 @@ npm test                  # full API journey against an in-memory MongoDB.
                           # that don't serialise single-document writes.
 ```
 
-CI runs both suites (64 unit + 91 integration tests) against MongoDB 7 on every push and pull request, and builds the frontend.
+CI runs both suites (64 unit + 109 integration tests) against MongoDB 7 on every push and pull request, and builds the frontend.
 
 **Looking at the UI without a database**
 
@@ -77,7 +77,7 @@ The frontend is a static build; the backend is a normal long-running Node proces
 - Environment: `VITE_API_URL=https://your-backend-host/api`
 - `vercel.json` already handles SPA routing and cache headers.
 
-After the frontend is live, set `FRONTEND_URL` on the backend to its origin. Vercel preview deployments (`*.vercel.app`) are allowed by CORS automatically.
+After the frontend is live, set `FRONTEND_URL` on the backend to its origin. This project's own Vercel previews are allowed by CORS automatically; set `VERCEL_PROJECT` if yours has a different name.
 
 **Photos.** Set the three `CLOUDINARY_*` variables. Without them the API falls back to writing files into `mmbackend/uploads/`, which almost every host wipes on redeploy — that is why existing profile photos vanish. With Cloudinary configured, uploads are stored off-box, cropped to a square with face-aware gravity, and served from a CDN.
 

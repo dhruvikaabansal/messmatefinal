@@ -50,16 +50,20 @@ const getMessages = async (req, res) => {
     if (!thread) return res.status(403).json({ message: "You're not in this conversation." });
 
     const query = { threadType, threadId };
-    if (req.query.after) {
-      const after = new Date(req.query.after);
-      if (!Number.isNaN(after.getTime())) query.createdAt = { $gt: after };
-    }
+    const after = req.query.after ? new Date(req.query.after) : null;
+    const polling = Boolean(after) && !Number.isNaN(after.getTime());
+    if (polling) query.createdAt = { $gt: after };
 
     const messages = await Message.find(query)
       .populate("sender", "name profilePic")
-      .sort({ createdAt: 1 })
-      .limit(req.query.after ? 200 : 100)
+      // A first load wants the newest 100, so it reads backwards and is flipped
+      // below. Reading forwards returned the oldest 100, which hid everything
+      // recent in a long conversation. Polling reads forwards so a big backlog
+      // arrives in order with no gap.
+      .sort(polling ? { createdAt: 1, _id: 1 } : { createdAt: -1, _id: -1 })
+      .limit(polling ? 200 : 100)
       .lean();
+    if (!polling) messages.reverse();
 
     // Mark everything visible as read for this user.
     await Message.updateMany(

@@ -104,6 +104,14 @@ export const SessionProvider = ({ children }) => {
     return data.user;
   }, []);
 
+  const startDemo = useCallback(async () => {
+    const { data } = await api.post('/auth/demo');
+    setToken(data.token);
+    setUser(data.user);
+    setStatus('authenticated');
+    return data.user;
+  }, []);
+
   const signOut = useCallback(() => {
     clearToken();
     setUser(null);
@@ -121,10 +129,11 @@ export const SessionProvider = ({ children }) => {
       profileComplete: Boolean(user?.isProfileComplete),
       signIn,
       signUp,
+      startDemo,
       signOut,
       refresh: loadSession,
     }),
-    [user, status, unread, signIn, signUp, signOut, loadSession]
+    [user, status, unread, signIn, signUp, startDemo, signOut, loadSession]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

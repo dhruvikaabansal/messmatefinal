@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../lib/api';
+import DemoButton from '../components/DemoButton';
 import { useSession } from '../store/SessionContext';
 
 const Login = () => {
@@ -65,6 +66,8 @@ const Login = () => {
           {busy ? 'Signing in…' : 'Log in'}
         </button>
       </form>
+
+      <DemoButton className="btn btn--sky btn--block" />
 
       <p className="center small">
         New here? <Link to="/register" style={{ fontWeight: 700, color: 'var(--tomato)' }}>Create an account</Link>

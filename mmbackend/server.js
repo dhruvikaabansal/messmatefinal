@@ -8,6 +8,7 @@ const compression = require("compression");
 dotenv.config();
 
 const connectDB = require("./config/db");
+const { purgeExpiredDemos } = require("./services/demoService");
 const { runAutoCleanup } = require("./utils/cleanup");
 
 const authRoutes = require("./routes/authRoutes");
@@ -55,14 +56,22 @@ const allowedOrigins = [
   .filter(Boolean)
   .map((o) => o.replace(/\/$/, ""));
 
+/**
+ * Vercel deployments of this project only: `messmatefinal.vercel.app` and its
+ * previews. Allowing every *.vercel.app origin let anyone's free site call this
+ * API from a visitor's browser.
+ */
+const VERCEL_PROJECT = (process.env.VERCEL_PROJECT || "messmatefinal").replace(/[^a-z0-9-]/g, "");
+const ownVercelPattern = new RegExp(`^https://${VERCEL_PROJECT}(-[a-z0-9-]+)?\\.vercel\\.app$`);
+const isOwnVercelDeployment = (origin) => ownVercelPattern.test(origin);
+
 app.use(
   cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true); // curl / server-to-server
       const clean = origin.replace(/\/$/, "");
       if (allowedOrigins.includes(clean)) return callback(null, true);
-      // Any Vercel preview deployment of this project.
-      if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(clean)) return callback(null, true);
+      if (isOwnVercelDeployment(clean)) return callback(null, true);
       if (process.env.NODE_ENV !== "production") return callback(null, true);
       return callback(new Error(`Origin ${origin} is not allowed by CORS`));
     },
@@ -138,6 +147,11 @@ app.use((err, _req, res, _next) => {
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 setInterval(() => runAutoCleanup().catch((e) => console.error("[cleanup]", e)), CLEANUP_INTERVAL_MS);
 runAutoCleanup().catch((e) => console.error("[cleanup]", e));
+
+const DEMO_PURGE_INTERVAL_MS = 60 * 60 * 1000;
+const purgeDemos = () => purgeExpiredDemos().catch((e) => console.error("[demo purge]", e));
+setInterval(purgeDemos, DEMO_PURGE_INTERVAL_MS);
+purgeDemos();
 
 const PORT = process.env.PORT || 5000;
 const server = app.listen(PORT, () => console.log(`MessMate API listening on ${PORT}`));

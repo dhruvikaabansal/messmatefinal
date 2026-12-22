@@ -247,6 +247,24 @@ const run = async () => {
       preflight.headers.get("access-control-allow-origin") || "(none)"
     );
 
+    // Production mode is where the allowlist bites; every origin passes in test.
+    const corsFrom = async (origin) => {
+      const before = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      try {
+        const r = await fetch(`${BASE}/api/health`, { headers: { Origin: origin } });
+        return r.headers.get("access-control-allow-origin");
+      } finally {
+        process.env.NODE_ENV = before;
+      }
+    };
+    check("our own preview deployment is allowed",
+      (await corsFrom("https://messmatefinal-git-main-x.vercel.app")) !== null);
+    check("someone else's vercel.app site is refused",
+      (await corsFrom("https://evil.vercel.app")) === null);
+    check("a lookalike project name is refused",
+      (await corsFrom("https://messmatefinalx.vercel.app")) === null);
+
     // And the real request, sent exactly as the browser client sends it.
     const realCall = await fetch(`${BASE}/api/health`, {
       headers: { Origin: "http://localhost:5173", "Cache-Control": "no-cache" },
@@ -452,6 +470,25 @@ const run = async () => {
     const unreadAfter = await api("GET", "/api/chat/unread", { token: users[1].token });
     check("reading clears unread", unreadAfter.data.total === 0, JSON.stringify(unreadAfter.data));
 
+    // Regression: a first load used to return the oldest 100 messages.
+    const MessageModel = require("../models/Message");
+    const start = Date.now() + 1000;
+    await MessageModel.insertMany(
+      Array.from({ length: 130 }, (_, i) => ({
+        threadType: "match", threadId: matchId, sender: users[0].id,
+        text: `bulk ${i + 1}`, createdAt: new Date(start + i),
+      }))
+    );
+    const longThread = (await api("GET", `/api/chat/match/${matchId}`, { token: users[1].token })).data.messages;
+    check("a long thread opens on its newest messages",
+      longThread.length === 100 && longThread[99].text === "bulk 130", longThread.at(-1)?.text);
+    check("messages still read oldest to newest", longThread[0].text === "bulk 31", longThread[0]?.text);
+    const since = await api("GET",
+      `/api/chat/match/${matchId}?after=${new Date(start + 126).toISOString()}`, { token: users[1].token });
+    check("polling returns only what is new",
+      since.data.messages.map((m) => m.text).join() === "bulk 128,bulk 129,bulk 130");
+    await MessageModel.deleteMany({ threadId: matchId, text: /^bulk / });
+
     // ── AUTHORISATION ───────────────────────────────────────────────────
     section("Authorisation");
     const steal = await api("POST", "/api/match/unmatch", {
@@ -497,6 +534,13 @@ const run = async () => {
 
     const browse = await api("GET", "/api/community", { token: users[5].token });
     check("others can see the table", browse.data.communities.some((c) => c._id === tableId));
+
+    const otherCampus = await makeUser(50, { gender: "male", college: "another campus" });
+    const peek = await api("GET", `/api/community/${tableId}`, { token: otherCampus.token });
+    check("another campus cannot open the table", peek.status === 403 && !peek.data.community,
+      String(peek.status));
+    const sameCampus = await api("GET", `/api/community/${tableId}`, { token: users[5].token });
+    check("the same campus can", sameCampus.status === 200);
 
     const join = await api("POST", "/api/community/join", {
       token: users[5].token,
@@ -622,6 +666,42 @@ const run = async () => {
     const stillMatched = await api("GET", "/api/slot/status", { token: keepA.token });
     check("cleanup leaves the current slot alone", stillMatched.data.state === "matched",
       stillMatched.data.state);
+
+    // ── DEMO LOGIN ──────────────────────────────────────────────────────
+    section("Demo login");
+    const demo = await api("POST", "/api/auth/demo");
+    check("demo signs in without a form", demo.status === 201 && Boolean(demo.data.token));
+    check("demo profile is ready to match", demo.data.user?.isProfileComplete === true);
+
+    const demoFeed = await api("GET", "/api/slot/status", { token: demo.data.token });
+    check("demo opens on a populated deck", demoFeed.data.people.length === 4,
+      String(demoFeed.data.people?.length));
+    check("demo never shows a real student",
+      demoFeed.data.people.every((p) => p.college === demo.data.user.college));
+
+    const fan = demoFeed.data.people.find((p) => p.likedMe);
+    const demoLike = await api("POST", "/api/match/like", {
+      token: demo.data.token, body: { targetUserId: fan?._id },
+    });
+    const demoAfter = await api("GET", "/api/slot/status", { token: demo.data.token });
+    check("accepting a sample invite makes a match", demoAfter.data.state === "matched",
+      `${demoLike.status} ${demoAfter.data.state}`);
+
+    const demoTwo = await api("POST", "/api/auth/demo");
+    check("each visitor gets their own campus",
+      demoTwo.data.user.college !== demo.data.user.college);
+    const squat = await api("POST", "/api/auth/register", {
+      body: { name: "Squatter", email: "squat@test.edu", password: "password123", college: demo.data.user.college },
+    });
+    check("nobody can register into a demo campus", squat.status === 400, String(squat.status));
+
+    const { purgeExpiredDemos, DEMO_LIFETIME_MS } = require("../services/demoService");
+    const UserModel = mongoose.model("User");
+    const realBefore = await UserModel.countDocuments({ email: /@test\.edu$/ });
+    check("fresh demos survive the purge", (await purgeExpiredDemos()) === 0);
+    check("day-old demos are removed", (await purgeExpiredDemos(Date.now() + DEMO_LIFETIME_MS + 1000)) === 14);
+    check("the purge leaves real accounts alone",
+      (await UserModel.countDocuments({ email: /@test\.edu$/ })) === realBefore);
 
     // ── EMPTY-STATE SAFETY ──────────────────────────────────────────────
     section("Empty states");

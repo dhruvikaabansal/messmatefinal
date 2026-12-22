@@ -2,11 +2,12 @@ import React from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useSession } from '../store/SessionContext';
+import DemoButton from '../components/DemoButton';
 import { Window } from '../components/ui';
 
 const STEPS = [
   { n: '1', emoji: '🍱', tone: 'sky', title: 'Pick your meal', body: 'Breakfast, lunch, snacks or dinner — today or tomorrow.' },
-  { n: '2', emoji: '👀', tone: 'chrome', title: 'See who else is free', body: 'Only people from your campus, ranked by how well you actually fit.' },
+  { n: '2', emoji: '👀', tone: 'chrome', title: 'See who else is free', body: 'People who signed up under your college, ranked by how well you actually fit.' },
   { n: '3', emoji: '🤝', tone: 'pink', title: 'Invite or take a seat', body: 'Match 1-on-1, or join an open table. Then just show up.' },
 ];
 
@@ -59,7 +60,7 @@ const Landing = () => {
         <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}>
           <Window title="messmate.exe" tone="pink">
             <div className="stack" style={{ textAlign: 'center', alignItems: 'center', gap: 18 }}>
-              <span className="chip chip--sky sticker">🎓 your campus only</span>
+              <span className="chip chip--sky sticker">🎓 sorted by campus</span>
 
               <h1 style={{ fontSize: 'clamp(2.1rem, 7.5vw, 3.4rem)', maxWidth: 620 }}>
                 Nobody should eat<br />
@@ -73,7 +74,7 @@ const Landing = () => {
 
               <div className="row wrap" style={{ justifyContent: 'center' }}>
                 <Link to="/register" className="btn btn--primary">Find someone for today →</Link>
-                <Link to="/login" className="btn btn--sky">I already have an account</Link>
+                <DemoButton />
               </div>
 
               <div className="chip-group" style={{ justifyContent: 'center' }}>

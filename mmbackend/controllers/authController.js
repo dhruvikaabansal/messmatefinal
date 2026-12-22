@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const Preference = require("../models/Preference");
 const { nextOpenSlot } = require("../utils/slotUtils");
+const { createDemoGuest, isDemoEnabled, DEMO_COLLEGE_PREFIX } = require("../services/demoService");
 
 const TOKEN_TTL = "30d";
 
@@ -43,6 +44,10 @@ const registerUser = async (req, res) => {
     }
     if (password.length < 8) {
       return res.status(400).json({ message: "Use at least 8 characters for your password." });
+    }
+
+    if (college.startsWith(DEMO_COLLEGE_PREFIX)) {
+      return res.status(400).json({ message: "Pick your own college." });
     }
 
     if (await User.exists({ email })) {
@@ -103,6 +108,22 @@ const loginUser = async (req, res) => {
   }
 };
 
+// ─── DEMO LOGIN ─────────────────────────────────────────────────────────────
+
+/** POST /api/auth/demo — signed in to a private sample campus, no form. */
+const demoLogin = async (_req, res) => {
+  if (!isDemoEnabled()) {
+    return res.status(404).json({ message: "The demo is switched off right now." });
+  }
+  try {
+    const guest = await createDemoGuest();
+    return res.status(201).json({ message: "Welcome to the demo!", ...sessionPayload(guest) });
+  } catch (err) {
+    console.error("[authController] demo:", err);
+    return res.status(500).json({ message: "Couldn't start the demo. Try again." });
+  }
+};
+
 // ─── SESSION CHECK ──────────────────────────────────────────────────────────
 
 /**
@@ -126,4 +147,4 @@ const getSession = async (req, res) => {
   });
 };
 
-module.exports = { registerUser, loginUser, getSession };
+module.exports = { registerUser, loginUser, demoLogin, getSession };

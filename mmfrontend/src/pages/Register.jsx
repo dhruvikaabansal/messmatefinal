@@ -84,7 +84,7 @@ const Register = () => {
             <option value="">Select your college</option>
             {COLLEGES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
-          <span className="hint">You'll only ever be shown people from here.</span>
+          <span className="hint">You'll be shown people who also picked this college. We don't verify it yet, so meet somewhere public.</span>
         </div>
 
         {form.college === 'Other' && (

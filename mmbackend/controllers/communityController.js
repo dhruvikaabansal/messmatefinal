@@ -357,6 +357,12 @@ const getCommunity = async (req, res) => {
       .lean();
     if (!community) return res.status(404).json({ message: "That table no longer exists." });
 
+    // The members come back with bios and birthdays, so a table id alone must
+    // not be enough to read another campus's table.
+    if (community.college !== req.user.college) {
+      return res.status(403).json({ message: "That table is at another campus." });
+    }
+
     const isMember = (community.members || []).some(
       (m) => m._id.toString() === req.user._id.toString()
     );

@@ -50,6 +50,13 @@ const authLimiter = createLimiter({
   message: "Too many attempts. Wait a few minutes and try again.",
 });
 
+/** Demo accounts. Each one writes about twenty documents, so keep them scarce. */
+const demoLimiter = createLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  message: "That's a lot of demos. Try again in an hour, or create an account.",
+});
+
 /** Likes, skips, joins — generous enough that a fast swiper never notices. */
 const actionLimiter = createLimiter({
   windowMs: 60 * 1000,
@@ -65,4 +72,4 @@ const messageLimiter = createLimiter({
   keyFn: byUser,
 });
 
-module.exports = { createLimiter, authLimiter, actionLimiter, messageLimiter };
+module.exports = { createLimiter, authLimiter, demoLimiter, actionLimiter, messageLimiter };
